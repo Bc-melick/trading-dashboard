@@ -36,8 +36,8 @@
     "net_margin": 24.14
   },
   "ADI": {
-    "rev_growth": 39.6,
-    "net_margin": 29.79
+    "rev_growth": 42.2,
+    "net_margin": 32.92
   },
   "AAPL": {
     "rev_growth": 11.7,
@@ -64,8 +64,8 @@
     "net_margin": 29.64
   },
   "ADSK": {
-    "rev_growth": 16.1,
-    "net_margin": 21.08
+    "rev_growth": 16.6,
+    "net_margin": 23.0
   },
   "ADP": {
     "rev_growth": 6.1,
@@ -124,8 +124,8 @@
     "net_margin": 3.04
   },
   "CRWD": {
-    "rev_growth": 25.8,
-    "net_margin": 0.83
+    "rev_growth": 28.3,
+    "net_margin": 1.68
   },
   "CSX": {
     "rev_growth": 12.0,
@@ -396,12 +396,12 @@
     "net_margin": 69.2
   },
   "WDAY": {
-    "rev_growth": 12.8,
-    "net_margin": 12.32
+    "rev_growth": 11.2,
+    "net_margin": 11.85
   },
   "XEL": {
     "rev_growth": 6.6,
     "net_margin": 17.94
   },
-  "_cached_on": "2026-11-24T05:02:15.341455"
+  "_cached_on": "2026-12-01T09:37:40.695361"
 }
