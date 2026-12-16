@@ -1,7 +1,7 @@
 {
   "ADBE": {
-    "rev_growth": 12.9,
-    "net_margin": 28.05
+    "rev_growth": 10.8,
+    "net_margin": 27.37
   },
   "AMD": {
     "rev_growth": 44.7,
@@ -84,8 +84,8 @@
     "net_margin": 25.52
   },
   "AVGO": {
-    "rev_growth": 85.5,
-    "net_margin": 42.94
+    "rev_growth": 96.7,
+    "net_margin": 42.68
   },
   "CDNS": {
     "rev_growth": 22.0,
@@ -120,8 +120,8 @@
     "net_margin": -25.56
   },
   "COST": {
-    "rev_growth": 11.1,
-    "net_margin": 3.04
+    "rev_growth": 12.6,
+    "net_margin": 3.12
   },
   "CRWD": {
     "rev_growth": 28.3,
@@ -356,8 +356,8 @@
     "net_margin": 6.67
   },
   "SNPS": {
-    "rev_growth": 42.4,
-    "net_margin": 11.43
+    "rev_growth": 15.9,
+    "net_margin": 8.08
   },
   "TMUS": {
     "rev_growth": 7.4,
@@ -403,5 +403,5 @@
     "rev_growth": 6.6,
     "net_margin": 17.94
   },
-  "_cached_on": "2026-12-09T00:21:36.287944"
+  "_cached_on": "2026-12-16T00:30:55.048028"
 }
