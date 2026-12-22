@@ -11,10 +11,6 @@
     "rev_growth": 18.9,
     "net_margin": 23.02
   },
-  "ALNY": {
-    "rev_growth": 16.7,
-    "net_margin": 52.85
-  },
   "GOOGL": {
     "rev_growth": 24.7,
     "net_margin": 50.03
@@ -38,6 +34,10 @@
   "ADI": {
     "rev_growth": 42.2,
     "net_margin": 32.92
+  },
+  "ANT": {
+    "rev_growth": 1126.9,
+    "net_margin": 0.0
   },
   "AAPL": {
     "rev_growth": 11.7,
@@ -92,8 +92,8 @@
     "net_margin": 22.51
   },
   "CTAS": {
-    "rev_growth": 10.9,
-    "net_margin": 17.82
+    "rev_growth": 9.5,
+    "net_margin": 17.88
   },
   "CSCO": {
     "rev_growth": 24.4,
@@ -115,10 +115,6 @@
     "rev_growth": 4.8,
     "net_margin": 29.81
   },
-  "CRWV": {
-    "rev_growth": 168.2,
-    "net_margin": -25.56
-  },
   "COST": {
     "rev_growth": 12.6,
     "net_margin": 3.12
@@ -134,10 +130,6 @@
   "DDOG": {
     "rev_growth": 35.2,
     "net_margin": 6.12
-  },
-  "DXCM": {
-    "rev_growth": 11.2,
-    "net_margin": 19.42
   },
   "FANG": {
     "rev_growth": 32.0,
@@ -167,9 +159,17 @@
     "rev_growth": 7.2,
     "net_margin": 9.95
   },
+  "GM": {
+    "rev_growth": 2.9,
+    "net_margin": 2.12
+  },
   "GILD": {
     "rev_growth": 6.8,
     "net_margin": -12.46
+  },
+  "HLT": {
+    "rev_growth": 5.8,
+    "net_margin": 32.83
   },
   "HONA": {
     "rev_growth": 2.4,
@@ -199,6 +199,10 @@
     "rev_growth": 70.6,
     "net_margin": 7.12
   },
+  "KMB": {
+    "rev_growth": -0.4,
+    "net_margin": 19.93
+  },
   "KLAC": {
     "rev_growth": 28.9,
     "net_margin": 36.25
@@ -223,6 +227,10 @@
     "rev_growth": 52.1,
     "net_margin": 13.59
   },
+  "MDLN": {
+    "rev_growth": 10.4,
+    "net_margin": 1.85
+  },
   "MELI": {
     "rev_growth": 45.1,
     "net_margin": 4.91
@@ -231,13 +239,9 @@
     "rev_growth": 26.1,
     "net_margin": 31.14
   },
-  "MCHP": {
-    "rev_growth": 42.2,
-    "net_margin": 14.96
-  },
   "MU": {
-    "rev_growth": 379.3,
-    "net_margin": 63.8
+    "rev_growth": 366.3,
+    "net_margin": 69.31
   },
   "MSFT": {
     "rev_growth": 18.8,
@@ -282,10 +286,6 @@
   "ORLY": {
     "rev_growth": 8.8,
     "net_margin": 14.27
-  },
-  "ODFL": {
-    "rev_growth": 13.1,
-    "net_margin": 20.08
   },
   "PCAR": {
     "rev_growth": 19.0,
@@ -403,5 +403,5 @@
     "rev_growth": 6.6,
     "net_margin": 17.94
   },
-  "_cached_on": "2026-12-16T00:30:55.048028"
+  "_cached_on": "2026-12-22T02:27:57.882237"
 }
