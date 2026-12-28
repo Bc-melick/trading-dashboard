@@ -38,7 +38,8 @@ FRED_API_KEY  = os.environ.get('FRED_API_KEY', '')
 
 weights           = {'SPY': 0.5, 'QQQ': 0.5}
 start_date        = datetime(2015, 1, 1)
-end_date = datetime.now()
+end_date = (datetime.utcnow() + timedelta(days=1)).replace(
+    hour=0, minute=0, second=0, microsecond=0)
 BACKTEST_START    = datetime(2015, 2, 1)
 STARTING_CAPITAL  = 1_000_000.0
 
@@ -141,8 +142,6 @@ for _df in [close_data, high_data, low_data]:
 blended_price = sum(close_data[t] * w for t, w in weights.items())
 blended_price.name = 'Blended_Price'
 print(f"Last date in blended price: {blended_price.index[-1]}")
-print(f"Last 5 dates in close_data:")
-print(close_data.tail())
 
 qqq_close = close_data['QQQ']
 qqq_high  = high_data['QQQ']
@@ -429,38 +428,44 @@ bt_qqq_mid  = qqq_midpoint[bt_mask].copy()
 bt_spy      = spy_price[bt_mask].copy()
 bt_blend    = blended_price[bt_mask].copy()
 
+# Orders are filled at the NEXT trading day's midpoint ((High + Low) / 2 of that day).
+# A signal on day t only sets a pending target exposure; the trade executes at the top of
+# day t+1 at that day's midpoint, so both buys AND sells use the next-day midpoint.
+bt_qqq_mid_today = ((qqq_high + qqq_low) / 2)[bt_mask].copy()
+
 portfolio_value       = STARTING_CAPITAL
-exposure              = 1.0
-# Initial purchase uses next-day midpoint
-qqq_shares            = (portfolio_value * exposure) / bt_qqq_mid.iloc[0]
-cash                  = 0.0
+exposure              = 1.0          # target exposure (set the day a signal fires)
+qqq_shares            = 0.0          # actual holdings -- start in cash,
+cash                  = STARTING_CAPITAL
+pending_target        = 1.0          # ...initial purchase fills at the first day's midpoint
 incrementing_active   = False
 last_blend_ref        = None
 bt_records            = []
 
 for date, row in bt_df.iterrows():
-    # Mark-to-market at today's close
     qqq_px      = bt_qqq.loc[date]
-    # Trade execution at next day's midpoint
-    qqq_exec_px = bt_qqq_mid.loc[date]
     blend_px    = bt_blend.loc[date]
     signal   = row['Signal']
     buy_cond = row['Condition']
 
+    # Fill yesterday's order at today's midpoint (rebalance to the pending target exposure)
+    if pending_target is not None:
+        mid_px     = bt_qqq_mid_today.loc[date]
+        fill_value = qqq_shares * mid_px + cash
+        qqq_shares = fill_value * pending_target / mid_px
+        cash       = fill_value * (1 - pending_target)
+        pending_target = None
+
+    # Mark-to-market at today's close
     portfolio_value = qqq_shares * qqq_px + cash
 
     if signal == 'Buy':
         if buy_cond in ('cross_200', 'cross_100', 'cross_20_inverse', 'macd'):
-            # Execute at next day's midpoint
-            qqq_shares = portfolio_value / qqq_exec_px
-            cash = 0.0; exposure = 1.0
+            pending_target = 1.0; exposure = 1.0
             incrementing_active = False; last_blend_ref = None
         elif buy_cond == 'cross_50':
             target = min(exposure + 0.10, 1.0)
-            # Execute at next day's midpoint
-            qqq_shares = portfolio_value * target / qqq_exec_px
-            cash = portfolio_value * (1 - target)
-            exposure = target
+            pending_target = target; exposure = target
             incrementing_active = True; last_blend_ref = blend_px
 
     elif signal == 'Reduce':
@@ -469,23 +474,17 @@ for date, row in bt_df.iterrows():
         ema200_val = bt_df.loc[date, 'EMA_200']
         full_exit  = (ema20_val < ema100_val) or (ema20_val < ema200_val)
         target     = 0.0 if full_exit else 0.50
-        # Execute at next day's midpoint
-        qqq_shares = portfolio_value * target / qqq_exec_px
-        cash       = portfolio_value * (1 - target)
-        exposure   = target
+        pending_target = target; exposure = target
         incrementing_active = False; last_blend_ref = None
 
     else:
         if incrementing_active and exposure < 1.0 and last_blend_ref is not None:
             if (blend_px - last_blend_ref) / last_blend_ref >= 0.01:
                 target = min(exposure + 0.10, 1.0)
-                # Execute at next day's midpoint
-                qqq_shares = portfolio_value * target / qqq_exec_px
-                cash = portfolio_value * (1 - target)
-                exposure = target; last_blend_ref = blend_px
+                pending_target = target; exposure = target
+                last_blend_ref = blend_px
                 if exposure >= 1.0: incrementing_active = False
 
-    portfolio_value = qqq_shares * qqq_px + cash
     bt_records.append({
         'Date':            date,
         'Portfolio_Value': round(portfolio_value, 2),
@@ -505,63 +504,67 @@ bt_results['SPY_Cumulative_Pct']      = ((bt_results['Benchmark_Value']  / START
 bt_tqqq     = tqqq_close[bt_mask].copy()
 bt_tqqq_mid = tqqq_midpoint[bt_mask].copy()
  
+# Same next-day-midpoint execution as the QQQ engine above (pending order, filled the
+# following day at that day's (High + Low) / 2).
+bt_tqqq_mid_today = ((tqqq_high + tqqq_low) / 2)[bt_mask].copy()
+
 lev_portfolio_value = STARTING_CAPITAL
 lev_exposure        = 1.0
-lev_shares          = (lev_portfolio_value * lev_exposure) / bt_tqqq_mid.iloc[0]
-lev_cash            = 0.0
+lev_shares          = 0.0
+lev_cash            = STARTING_CAPITAL
+lev_pending         = 1.0
 lev_incrementing    = False
 lev_blend_ref       = None
 lev_records         = []
- 
+
 for date, row in bt_df.iterrows():
     tqqq_px      = bt_tqqq.loc[date]
-    tqqq_exec_px = bt_tqqq_mid.loc[date]
     blend_px     = bt_blend.loc[date]
     signal       = row['Signal']
     buy_cond     = row['Condition']
- 
+
+    if lev_pending is not None:
+        mid_px       = bt_tqqq_mid_today.loc[date]
+        fill_value   = lev_shares * mid_px + lev_cash
+        lev_shares   = fill_value * lev_pending / mid_px
+        lev_cash     = fill_value * (1 - lev_pending)
+        lev_pending  = None
+
     lev_portfolio_value = lev_shares * tqqq_px + lev_cash
- 
+
     if signal == 'Buy':
         if buy_cond in ('cross_200', 'cross_100', 'cross_20_inverse', 'macd'):
-            lev_shares       = lev_portfolio_value / tqqq_exec_px
-            lev_cash         = 0.0; lev_exposure = 1.0
+            lev_pending = 1.0; lev_exposure = 1.0
             lev_incrementing = False; lev_blend_ref = None
         elif buy_cond == 'cross_50':
             target           = min(lev_exposure + 0.10, 1.0)
-            lev_shares       = lev_portfolio_value * target / tqqq_exec_px
-            lev_cash         = lev_portfolio_value * (1 - target)
-            lev_exposure     = target
+            lev_pending      = target; lev_exposure = target
             lev_incrementing = True; lev_blend_ref = blend_px
- 
+
     elif signal == 'Reduce':
         ema20_val  = bt_df.loc[date, 'EMA_20']
         ema100_val = bt_df.loc[date, 'EMA_100']
         ema200_val = bt_df.loc[date, 'EMA_200']
         full_exit  = (ema20_val < ema100_val) or (ema20_val < ema200_val)
         target     = 0.0 if full_exit else 0.50
-        lev_shares = lev_portfolio_value * target / tqqq_exec_px
-        lev_cash   = lev_portfolio_value * (1 - target)
-        lev_exposure     = target
+        lev_pending = target; lev_exposure = target
         lev_incrementing = False; lev_blend_ref = None
- 
+
     else:
         if lev_incrementing and lev_exposure < 1.0 and lev_blend_ref is not None:
             if (blend_px - lev_blend_ref) / lev_blend_ref >= 0.01:
                 target       = min(lev_exposure + 0.10, 1.0)
-                lev_shares   = lev_portfolio_value * target / tqqq_exec_px
-                lev_cash     = lev_portfolio_value * (1 - target)
-                lev_exposure = target; lev_blend_ref = blend_px
+                lev_pending  = target; lev_exposure = target
+                lev_blend_ref = blend_px
                 if lev_exposure >= 1.0: lev_incrementing = False
- 
-    lev_portfolio_value = lev_shares * tqqq_px + lev_cash
+
     lev_records.append({
         'Date':            date,
         'Portfolio_Value': round(lev_portfolio_value, 2),
         'Exposure_Pct':    round(lev_exposure * 100, 2),
         'Signal':          signal,
     })
- 
+
 lev_results = pd.DataFrame(lev_records).set_index('Date')
 lev_results['Benchmark_Value']         = bt_results['Benchmark_Value']
 lev_results['Strategy_Cumulative_Pct'] = ((lev_results['Portfolio_Value'] / STARTING_CAPITAL - 1) * 100).round(2)
@@ -1509,30 +1512,15 @@ def build_signal_history(signals_df, spx_price):
                 port_return = None
         except Exception:
             port_return = None
-
-        # Leveraged portfolio return between signals
-        try:
-            lev_start = lev_results.loc[date, 'Portfolio_Value'] if date in lev_results.index else None
-            if next_date is not None:
-                lev_end = lev_results.loc[next_date, 'Portfolio_Value'] if next_date in lev_results.index else None
-            else:
-                lev_end = lev_results['Portfolio_Value'].iloc[-1]
-            if lev_start and lev_end and lev_start > 0:
-                lev_port_return = round((lev_end / lev_start - 1) * 100, 2)
-            else:
-                lev_port_return = None
-        except Exception:
-            lev_port_return = None
-
+        
         records.append({
-            'Date':           date.strftime('%b %d, %Y'),
-            'Signal':         signal,
-            'Condition':      condition.replace('_', ' '),
-            'Next_Signal':    next_date.strftime('%b %d, %Y') if next_date else 'Present',
-            'SPX_Return':     spx_return,
-            'Port_Return':    port_return,
-            'Lev_Return':     lev_port_return,
-            'Days_Held':      days_held,
+            'Date':          date.strftime('%b %d, %Y'),
+            'Signal':        signal,
+            'Condition':     condition.replace('_', ' '),
+            'Next_Signal':   next_date.strftime('%b %d, %Y') if next_date else 'Present',
+            'Port_Return':   port_return,
+            'SPX_Return':    spx_return,
+            'Days_Held':     days_held,
         })
  
     return records
@@ -1839,7 +1827,7 @@ s5yr_s = ann_period_return(strat_v, 1260)
 s5yr_b = ann_period_return(bench_v, 1260)
 
 ret_headers = ['Period', 'Strategy', 'SPY', 'Alpha',
-               f'<span style="{GOLD_HEADER};padding:3px 8px;border-radius:4px;white-space:nowrap">⚡ Leveraged Strategy</span>']
+               f'<span style="{GOLD_HEADER};padding:3px 8px;border-radius:4px">⚡ Leveraged Strategy</span>']
 ret_rows = [
     ['YTD',
         fmt_pct(metrics['strat']['ytd']),
@@ -2248,10 +2236,6 @@ def build_signal_history_html(history):
         port_color   = '#4ade80' if port_ret and port_ret >= 0 else '#f87171'
         port_str     = f'{port_ret:+.2f}%' if port_ret is not None else 'Pending'
 
-        lev_ret      = rec['Lev_Return']
-        lev_color    = '#4ade80' if lev_ret and lev_ret >= 0 else '#f87171'
-        lev_str      = f'{lev_ret:+.2f}%' if lev_ret is not None else 'Pending'
-
         rows_html += (
             f'<tr style="background:{sig_bg}">'
             f'<td style="font-weight:600;color:#e2e8f0">{rec["Date"]}</td>'
@@ -2262,7 +2246,6 @@ def build_signal_history_html(history):
             f'<td style="color:#64748b">{rec["Next_Signal"]}</td>'
             f'<td style="color:{ret_color};font-weight:700">{ret_str}</td>'
             f'<td style="color:{port_color};font-weight:700">{port_str}</td>'
-            f'<td style="color:{lev_color};font-weight:700;border-left:2px solid #92400e">{lev_str}</td>'
             f'<td style="color:#64748b">{rec["Days_Held"]}d</td>'
             f'</tr>'
         )
@@ -2273,9 +2256,7 @@ def build_signal_history_html(history):
   <thead><tr>
     <th>Signal Date</th><th>Signal</th><th>Condition</th>
     <th>Next Signal</th><th>SPX Return</th>
-    <th>Portfolio Return</th>
-    <th style="border-left:2px solid #92400e;color:#fbbf24">⚡ Leveraged Return</th>
-    <th>Days Held</th>
+    <th>Portfolio Return</th><th>Days Held</th>
   </tr></thead>
   <tbody>{rows_html}</tbody>
 </table>
@@ -2545,15 +2526,16 @@ html = f"""<!DOCTYPE html>
         <div class="card-label">Max<br>Drawdown</div>
       </div>
       <div class="card" style="background:#0f172a;border-color:#334155;text-align:center">
-        <div class="card-label">Alpha</div>
+        <div class="card-label">Alpha<br>vs SPY</div>
       </div>
       <div class="card" style="background:#0f172a;border-color:#334155;text-align:center">
-        <div class="card-label">Beta</div>
+        <div class="card-label">Beta<br>vs SPY</div>
       </div>
  
       <!-- Strategy row -->
       <div class="card" style="background:#0f172a;border-color:#334155">
         <div class="card-label">Strategy</div>
+        <div class="card-value" style="font-size:0.95rem;color:#60a5fa">QQQ</div>
       </div>
       <div class="card" style="background:#0f172a;border-color:#334155;text-align:center">
         <div class="card-value">{fmt_pct(metrics['strat']['ann'])}</div>
@@ -2565,7 +2547,7 @@ html = f"""<!DOCTYPE html>
         <div class="card-value">{fmt_pct(metrics['strat']['mdd'])}</div>
       </div>
       <div class="card" style="background:#0f172a;border-color:#334155;text-align:center">
-        <div class="card-value">{f'{strat_alpha:+.2f}' if strat_alpha is not None else 'N/A'}</div>
+        <div class="card-value">{fmt_pct(strat_alpha) if strat_alpha is not None else 'N/A'}</div>
       </div>
       <div class="card" style="background:#0f172a;border-color:#334155;text-align:center">
         <div class="card-value" style="color:#e2e8f0">{f'{strat_beta:.3f}' if strat_beta is not None else 'N/A'}</div>
@@ -2574,6 +2556,7 @@ html = f"""<!DOCTYPE html>
       <!-- Leveraged Strategy row -->
       <div class="card" style="background:#0f172a;border-color:#92400e">
         <div class="card-label">Leveraged Strategy</div>
+        <div class="card-value" style="font-size:0.95rem;color:#fbbf24">TQQQ</div>
       </div>
       <div class="card" style="background:#0f172a;border-color:#92400e;text-align:center">
         <div class="card-value">{fmt_pct(lev_ann)}</div>
@@ -2585,7 +2568,7 @@ html = f"""<!DOCTYPE html>
         <div class="card-value">{fmt_pct(lev_mdd)}</div>
       </div>
       <div class="card" style="background:#0f172a;border-color:#92400e;text-align:center">
-        <div class="card-value">{f'{lev_alpha:+.2f}' if lev_alpha is not None else 'N/A'}</div>
+        <div class="card-value">{fmt_pct(lev_alpha) if lev_alpha is not None else 'N/A'}</div>
       </div>
       <div class="card" style="background:#0f172a;border-color:#92400e;text-align:center">
         <div class="card-value" style="color:#fbbf24">{f'{lev_beta:.3f}' if lev_beta is not None else 'N/A'}</div>
@@ -2761,4 +2744,3 @@ with open('index.html', 'w', encoding='utf-8') as f:
 
 print(f"Dashboard generated: index.html ({len(html):,} chars)")
 print(f"Today's signal: {today_sig} | Exposure: {metrics['today_exposure']}%")
-
