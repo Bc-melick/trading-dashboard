@@ -300,8 +300,8 @@
     "net_margin": 3.65
   },
   "PAYX": {
-    "rev_growth": 5.9,
-    "net_margin": 27.35
+    "rev_growth": 4.4,
+    "net_margin": 27.16
   },
   "PYPL": {
     "rev_growth": 2.0,
@@ -403,5 +403,5 @@
     "rev_growth": 6.6,
     "net_margin": 17.94
   },
-  "_cached_on": "2026-12-22T02:27:57.882237"
+  "_cached_on": "2026-12-29T03:18:42.644594"
 }
